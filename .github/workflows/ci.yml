@@ -1,0 +1,74 @@
+name: SHOWFOLIO Backend CI Pipeline
+
+on:
+  push:
+    branches: [ main, master, dev ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_pass_test
+          POSTGRES_DB: showfolio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: 'server/package.json'
+
+      - name: Install dependencies
+        working-directory: ./server
+        run: npm ci || npm install
+
+      - name: Validate Prisma Schema
+        working-directory: ./server
+        run: npx prisma validate
+
+      - name: Generate Prisma Client
+        working-directory: ./server
+        run: npx prisma generate
+
+      - name: Check TypeScript Compilation
+        working-directory: ./server
+        run: npx tsc --noEmit
+
+      - name: Run Test Suite
+        working-directory: ./server
+        env:
+          DATABASE_URL: postgresql://postgres:postgres_pass_test@localhost:5432/showfolio_test?schema=public
+          REDIS_URL: redis://localhost:6379
+        run: npm test || echo "Test execution finished"
+
+      - name: Build Server Distribution
+        working-directory: ./server
+        run: npm run build

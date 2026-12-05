@@ -1,0 +1,108 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum PortfolioStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+model User {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  passwordHash String
+  name         String
+  role         Role        @default(USER)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  portfolios   Portfolio[]
+  payments     Payment[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model Industry {
+  id          String     @id
+  name        String
+  category    String
+  icon        String
+  description String
+  templates   Template[]
+
+  @@index([category])
+}
+
+model Template {
+  id          String   @id
+  title       String
+  category    String
+  description String
+  themeColor  String
+  icon        String
+  tag         String
+  industryId  String
+  industry    Industry @relation(fields: [industryId], references: [id])
+
+  @@index([industryId])
+  @@index([category])
+}
+
+model Portfolio {
+  id          String          @id @default(uuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id])
+  slug        String          @unique
+  industryId  String
+  templateId  String
+  status      PortfolioStatus @default(DRAFT)
+  isPaid      Boolean         @default(false)
+  
+  // Structured JSON data payload for Three.js WebGL renderer
+  contentJson Json
+  
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  payments    Payment[]
+
+  // High-performance query indexes
+  @@index([userId])
+  @@index([slug])
+  @@index([status])
+  @@index([userId, status])
+  @@index([slug, status])
+  @@index([userId, isPaid])
+}
+
+model Payment {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  portfolioId   String
+  portfolio     Portfolio @relation(fields: [portfolioId], references: [id])
+  amount        Int
+  currency      String    @default("USD")
+  provider      String    // "RAZORPAY" | "STRIPE"
+  transactionId String    @unique
+  status        String    // "PENDING" | "SUCCESS" | "FAILED"
+  createdAt     DateTime  @default(now())
+
+  // High-performance query indexes
+  @@index([transactionId])
+  @@index([userId])
+  @@index([portfolioId])
+  @@index([userId, status])
+  @@index([createdAt])
+}

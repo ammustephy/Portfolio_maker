@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  showfolio-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: showfolio_api_server
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - DATABASE_URL=postgresql://postgres:postgres_pass_2026@postgres:5432/showfolio_prod?schema=public
+      - DIRECT_URL=postgresql://postgres:postgres_pass_2026@postgres:5432/showfolio_prod?schema=public
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=super_secret_jwt_access_key_showfolio_2026
+      - JWT_REFRESH_SECRET=super_secret_jwt_refresh_key_showfolio_2026
+    depends_on:
+      - postgres
+      - redis
+
+  bullmq-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: showfolio_bullmq_worker
+    restart: always
+    command: node dist/server.js
+    environment:
+      - NODE_ENV=production
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - redis
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: showfolio_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_pass_2026
+      POSTGRES_DB: showfolio_prod
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: showfolio_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+volumes:
+  pgdata:
+  redisdata:
